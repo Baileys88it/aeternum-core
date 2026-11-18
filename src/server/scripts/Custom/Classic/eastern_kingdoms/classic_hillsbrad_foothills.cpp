@@ -26,6 +26,8 @@
 #include "ObjectDefines.h"
 #include "Player.h"
 #include "QuaternionData.h"
+#include "DB2Stores.h"
+#include "ReputationMgr.h"
 #include "TemporarySummon.h"
 #include <list>
 
@@ -162,8 +164,38 @@ private:
     uint8 _step; // 0 = usual, nothing going on // 1+ event going on
 };
 
+// WoW: Forever - "Shrewd Negotiations" (Horde): the Kirin Tor guards of Dalaran stop attacking.
+// The reputation cap and AtWar handling live in ReputationMgr (Kirin Tor truce); this applies it
+// immediately on reward without a relog.
+enum ShrewdNegotiations
+{
+    QUEST_SHREWD_NEGOTIATIONS = 97287,
+    FACTION_KIRIN_TOR_FOREVER = 2740
+};
+
+class classic_player_shrewd_negotiations : public PlayerScript
+{
+public:
+    classic_player_shrewd_negotiations() : PlayerScript("classic_player_shrewd_negotiations") { }
+
+    void OnQuestStatusChange(Player* player, uint32 questId) override
+    {
+        if (questId != QUEST_SHREWD_NEGOTIATIONS || !player->GetQuestRewardStatus(QUEST_SHREWD_NEGOTIATIONS))
+            return;
+
+        FactionEntry const* kirinTor = sFactionStore.LookupEntry(FACTION_KIRIN_TOR_FOREVER);
+        if (!kirinTor)
+            return;
+
+        ReputationMgr& reputation = player->GetReputationMgr();
+        if (reputation.GetReputation(kirinTor) < 0)
+            reputation.SetReputation(kirinTor, 0); // capped at Neutral; rank rise clears AtWar
+    }
+};
+
 void AddSC_classic_hillsbrad_foothills()
 {
+    new classic_player_shrewd_negotiations();
     RegisterGameObjectAI(classic_go_helcular_s_grave);
     RegisterGameObjectAI(classic_go_dusty_rug);
 }

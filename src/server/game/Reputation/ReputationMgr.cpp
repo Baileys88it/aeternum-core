@@ -29,6 +29,21 @@
 #include "World.h"
 #include "WorldSession.h"
 
+namespace
+{
+    // WoW: Forever - Kirin Tor (Faction.db2 2740) starts Hated + AtWar for Horde races and its
+    // ReputationMax for them is -42000. Completing the Horde quest "Shrewd Negotiations" (97287)
+    // turns the Dalaran guards from hostile to neutral (Wowhead Forever beta notes), so the cap
+    // is lifted to Neutral and AtWar is cleared for characters who have been rewarded the quest.
+    constexpr uint32 FACTION_KIRIN_TOR_FOREVER = 2740;
+    constexpr uint32 QUEST_SHREWD_NEGOTIATIONS = 97287;
+
+    bool HasKirinTorHordeTruce(Player const* player, FactionEntry const* factionEntry)
+    {
+        return factionEntry->ID == FACTION_KIRIN_TOR_FOREVER && player->GetQuestRewardStatus(QUEST_SHREWD_NEGOTIATIONS);
+    }
+}
+
 uint32 const ReputationRankStrIndex[MAX_REPUTATION_RANK] =
 {
     LANG_REP_HATED,    LANG_REP_HOSTILE, LANG_REP_UNFRIENDLY, LANG_REP_NEUTRAL,
@@ -180,7 +195,12 @@ int32 ReputationMgr::GetMaxReputation(FactionEntry const* factionEntry) const
         return (*friendshipReactions->rbegin())->ReactionThreshold;
 
     if (int32 dataIndex = GetFactionDataIndexForRaceAndClass(factionEntry);  dataIndex >= 0)
+    {
+        if (HasKirinTorHordeTruce(_player, factionEntry))
+            return std::max<int32>(factionEntry->ReputationMax[dataIndex], 0);
+
         return factionEntry->ReputationMax[dataIndex];
+    }
 
     return *ReputationRankThresholds.rbegin();
 }
@@ -799,6 +819,26 @@ void ReputationMgr::LoadFromDB(PreparedQueryResult result)
             }
         }
         while (result->NextRow());
+    }
+
+    // Kirin Tor truce for Horde characters rewarded with "Shrewd Negotiations": at least Neutral, never AtWar
+    if (FactionEntry const* kirinTor = sFactionStore.LookupEntry(FACTION_KIRIN_TOR_FOREVER))
+    {
+        if (HasKirinTorHordeTruce(_player, kirinTor))
+        {
+            if (FactionState* faction = Trinity::Containers::MapGetValuePtr(_factions, kirinTor->ReputationIndex))
+            {
+                int32 baseRep = GetBaseReputation(kirinTor);
+                if (baseRep + faction->Standing < 0)
+                {
+                    UpdateRankCounters(ReputationToRank(kirinTor, baseRep + faction->Standing), REP_NEUTRAL);
+                    faction->Standing = -baseRep;
+                    faction->needSend = true;
+                    faction->needSave = true;
+                }
+                SetAtWar(faction, false);
+            }
+        }
     }
 }
 
