@@ -1,0 +1,23 @@
+-- Remove 26 Classic Dalaran crater spawns that sit under the Forever city floor (z 41.22-46.30).
+-- Keep the Forever city (z ~89-140) and keep Snapjaw guid 20016658 (z 36.06, lake, not under the floor).
+-- Do not change Arcane Sentry 275164 (faction 3681 per Forever sniff 2026_10_01_03_world_forever_sniff.sql).
+-- 26 guids, map 0, crater box x 250-520 y 150-480:
+--   Elemental Slave 2359 (10), Dalaran Summoner 2358 (9), Theurgist 2272 (2),
+--   Worker 2628 (2), Rat 4075 (2), Shield Guard 2271 (1).
+-- creature_addon exists only for guid 20016946.
+
+DELETE FROM `creature_addon`
+WHERE `guid` IN (
+  20016917,20016941,20016822,20016660,20016937,20016944,20016946,20016949,
+  20017553,20016933,20016936,20016945,20016669,20016668,20016622,20016942,
+  20016835,20016829,20016666,20016925,20016938,20016718,20016948,20016833,
+  20016950,20016939
+);
+
+DELETE FROM `creature`
+WHERE `guid` IN (
+  20016917,20016941,20016822,20016660,20016937,20016944,20016946,20016949,
+  20017553,20016933,20016936,20016945,20016669,20016668,20016622,20016942,
+  20016835,20016829,20016666,20016925,20016938,20016718,20016948,20016833,
+  20016950,20016939
+);
